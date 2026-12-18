@@ -303,4 +303,102 @@ describe('aria-required-parent', () => {
         .apply(checkContext, params)
     );
   });
+
+  describe('presentational role conflict', () => {
+    const requiredParentCheck = axe.testUtils.getCheckEvaluate(
+      'aria-required-parent'
+    );
+
+    it('should explain why a presentational parent with tabindex is not ignored', () => {
+      const params = checkSetup(html`
+        <ul role="menubar">
+          <li role="none" tabindex="-1" id="conflict">
+            <div role="menuitem" id="target">Hello world</div>
+          </li>
+        </ul>
+      `);
+      assert.isFalse(requiredParentCheck.apply(checkContext, params));
+      assert.deepEqual(checkContext._data, {
+        messageKey: 'presentationalConflict',
+        values: '[tabindex]'
+      });
+      assert.deepEqual(checkContext._relatedNodes, [
+        axe.utils.querySelectorAll(axe._tree, '#conflict')[0]
+      ]);
+    });
+
+    it('should list every attribute of every conflicting ancestor once', () => {
+      const params = checkSetup(html`
+        <div role="menu">
+          <ul role="presentation" aria-label="Items">
+            <li role="none" aria-label="Item" tabindex="-1">
+              <div role="menuitem" id="target">Hello world</div>
+            </li>
+          </ul>
+        </div>
+      `);
+      assert.isFalse(requiredParentCheck.apply(checkContext, params));
+      assert.deepEqual(checkContext._data, {
+        messageKey: 'presentationalConflict',
+        values: '[aria-label], [tabindex]'
+      });
+      assert.lengthOf(checkContext._relatedNodes, 2);
+    });
+
+    it('should report the missing role if there is no required parent past the conflict', () => {
+      const params = checkSetup(html`
+        <ul>
+          <li role="none" tabindex="-1">
+            <div role="menuitem" id="target">Hello world</div>
+          </li>
+        </ul>
+      `);
+      assert.isFalse(requiredParentCheck.apply(checkContext, params));
+      assert.deepEqual(checkContext._data, ['menu', 'menubar', 'group']);
+      assert.isEmpty(checkContext._relatedNodes);
+    });
+
+    it('should report the missing role if another role is also in between', () => {
+      const params = checkSetup(html`
+        <div role="menubar">
+          <ul>
+            <li role="none" tabindex="-1">
+              <div role="menuitem" id="target">Hello world</div>
+            </li>
+          </ul>
+        </div>
+      `);
+      assert.isFalse(requiredParentCheck.apply(checkContext, params));
+      assert.deepEqual(checkContext._data, ['menu', 'menubar', 'group']);
+    });
+
+    it('should not blame an attribute if the presentational parent is natively focusable', () => {
+      const params = checkSetup(html`
+        <div role="list">
+          <button role="none" tabindex="-1">
+            <span role="listitem" id="target">Hello world</span>
+          </button>
+        </div>
+      `);
+      assert.isFalse(requiredParentCheck.apply(checkContext, params));
+      assert.deepEqual(checkContext._data, ['list']);
+    });
+
+    it('should not blame tabindex if it does not make the parent focusable', () => {
+      const params = checkSetup(html`
+        <div role="menu">
+          <ul role="none" aria-label="Items" tabindex="foo">
+            <li role="none">
+              <div role="menuitem" id="target">Hello world</div>
+            </li>
+          </ul>
+        </div>
+      `);
+      assert.isFalse(requiredParentCheck.apply(checkContext, params));
+      assert.deepEqual(checkContext._data, {
+        messageKey: 'presentationalConflict',
+        values: '[aria-label]'
+      });
+    });
+  });
 });

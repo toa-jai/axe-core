@@ -548,7 +548,8 @@
       "pass": "Required ARIA parent role present",
       "fail": {
         "singular": "Required ARIA parent role not present: ${data.values}",
-        "plural": "Required ARIA parents role not present: ${data.values}"
+        "plural": "Required ARIA parents role not present: ${data.values}",
+        "presentationalConflict": "Element has presentational ancestors which cannot be ignored because of ${data.values}"
       }
     },
     "aria-roledescription": {
